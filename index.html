@@ -87,6 +87,18 @@
     .btn-primary:active {
       transform: scale(0.96);
     }
+    #error-box {
+      display: none;
+      margin-top: 18px;
+      padding: 12px 14px;
+      background: rgba(239, 68, 68, 0.18);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+      border-radius: 12px;
+      font-size: 0.82rem;
+      max-width: 340px;
+      line-height: 1.4;
+    }
     /* HUD Superiore */
     #hud-top {
       position: fixed;
@@ -293,6 +305,7 @@
     <div class="offline-pill">✓ Database Offline Lombardia incluso</div>
     <p>Inquadra l'orizzonte e tocca una montagna sullo schermo per scoprirne nome, altitudine e distanza anche senza segnale.</p>
     <button id="start-btn" class="btn-primary">Attiva Fotocamera e Sensori</button>
+    <div id="error-box"></div>
   </div>
 
   <!-- Flusso video fotocamera -->
@@ -342,12 +355,9 @@
   </div>
 
   <script>
-    // DATABASE OFFLINE INTEGRATO: Principali vette della Lombardia (BS, BG, SO, LC, CO, VA, PV)
-    // Formato compatto: [Nome, Latitudine, Longitudine, Altitudine]
-    const OFFLINE_LOMBARDIA_DB = [["Punta Perrucchetti (La Spedla)",46.3811,9.9081,4020],["Monte Disgrazia",46.2686,9.7489,3678],["Monte Cevedale",46.4428,10.6214,3769],["Punta San Matteo",46.3769,10.5661,3678],["Pizzo Tresero",46.3908,10.5569,3594],["Corno dei Tre Signori",46.3422,10.515,3360],["Cima Piazzi",46.4106,10.2856,3439],["Monte Sobretta",46.3958,10.4358,3296],["Pizzo Scalino",46.2808,9.9742,3323],["Monte Confinale",46.4494,10.5036,3370],["Pizzo Badile",46.2947,9.5861,3308],["Pizzo Cengalo",46.2944,9.6022,3367],["Pizzo Stella",46.3814,9.4197,3163],["Pizzo Tambo",46.4969,9.2833,3279],["Monte Spluga",46.5064,9.3331,2945],["Pizzo Ligoncio",46.2414,9.5469,3032],["Monte Legnone",46.0953,9.4147,2609],["Monte Legnoncino",46.0858,9.3806,1714],["Monte Adamello",46.1561,10.4964,3539],["Corno Bianco",46.1436,10.4839,3434],["Monte Carè Alto",46.1072,10.5961,3462],["Cima Plem",46.1669,10.4578,3182],["Monte Baitone",46.1856,10.4319,3330],["Corno Baitone",46.1819,10.4394,3330],["Pizzo Badile Camuno",46.0267,10.3547,2435],["Concarena (Cima della Bacchetta)",46.0128,10.2464,2549],["Pizzo Camino",45.9781,10.1783,2491],["Cima Moren",45.9711,10.165,2418],["Monte Campioncino",46.0461,10.2036,2102],["Monte Elto",46.1364,10.3236,2148],["Monte Aviolo",46.195,10.3694,2881],["Monte Blumone",45.9458,10.4733,2843],["Corno di Boario",45.9089,10.1814,1756],["Monte Altissimo (Borno)",45.9261,10.1536,1703],["Monte Pora",45.8878,10.0764,1880],["Cima Presolana Occidentale",45.9564,10.0561,2521],["Cima Presolana Centrale",45.9572,10.0628,2511],["Monte Ferrante",45.9694,10.0469,2427],["Pizzo della Presolana",45.9564,10.0561,2521],["Pizzo Coca",46.0711,10.0114,3050],["Pizzo Redorta",46.0606,9.985,3038],["Punta Scais",46.0672,9.9903,3038],["Pizzo del Diavolo di Tenda",46.0389,9.9144,2914],["Pizzo del Diavolino",46.0369,9.9097,2810],["Pizzo Recastello",46.0508,10.0519,2886],["Monte Gleno",46.0619,10.075,2882],["Pizzo Tornello",46.0322,10.1389,2687],["Monte Venerocolo",46.0744,10.1561,2590],["Pizzo Strinato",46.0825,10.0886,2836],["Monte Torena",46.0911,10.1033,2911],["Pizzo Tre Confini",46.0736,10.0989,2824],["Pizzo Arera",45.9353,9.8153,2512],["Cima del Fop",45.9306,9.8058,2322],["Monte Alben",45.8686,9.7764,2019],["Monte Menna",45.9181,9.7561,2300],["Monte Ortighera",45.9103,9.7119,1630],["Pizzo Badile (Val Brembana)",46.0261,9.8114,2044],["Corno Stella (Orobie)",46.0489,9.7861,2620],["Monte Cabianca",46.0125,9.8589,2601],["Pizzo dei Tre Signori",46.0122,9.5283,2554],["Monte Sodadura",45.9564,9.5269,2010],["Cima di Piazzo",45.9519,9.5136,2057],["Monte Venturosa",45.9258,9.6194,1999],["Monte Cancervo",45.9153,9.6178,1835],["Monte Zuccone",45.8869,9.5519,1466],["Monte Linzone",45.7853,9.5289,1392],["Monte Ubione",45.7589,9.5919,895],["Canto Alto",45.7644,9.6611,1146],["Monte Misma",45.7369,9.8147,1160],["Monte Bronzone",45.7189,9.9889,1334],["Corna Trentapassi",45.7789,10.0711,1248],["Monte Isola (Santuario Ceriola)",45.7136,10.0792,600],["Monte Guglielmo (Castel Bertino)",45.7586,10.1592,1957],["Punta Almana",45.7353,10.1189,1391],["Monte Colombine",45.8458,10.3358,2215],["Monte Matto",45.8511,10.3489,2200],["Dosso Alto",45.8153,10.3711,2065],["Corna Blacca",45.8136,10.4258,2006],["Monte Maniva",45.8236,10.3889,1864],["Monte Ario",45.7764,10.3089,1755],["Monte Muffetto",45.8389,10.2589,2060],["Monte Campione",45.8311,10.2289,1829],["Monte Stino",45.7789,10.5211,1466],["Monte Caplone",45.8011,10.6389,1976],["Monte Tombea",45.8036,10.6189,1950],["Monte Pizzocolo",45.6619,10.5911,1581],["Monte Spino",45.6789,10.5711,1513],["Monte Castello di Gaino",45.6589,10.6158,866],["Monte Maddalena (Brescia)",45.5564,10.2819,874],["Monte Dragoncello",45.5789,10.3119,987],["Monte Selvapiana",45.6264,10.4319,964],["Monte Budellone",45.6358,10.4489,1135],["Monte Peso",45.6889,10.2219,1068],["Grigna Settentrionale (Grignone)",45.9533,9.3878,2410],["Grigna Meridionale (Grignetta)",45.9219,9.3906,2177],["Monte Resegone (Punta Cermenati)",45.8586,9.4706,1875],["Monte Due Mani",45.8819,9.4589,1666],["Zucco di Campelli",45.9489,9.4889,2161],["Monte Barro",45.8336,9.3736,922],["Corni di Canzo (Corno Occidentale)",45.8619,9.3289,1373],["Monte Rai",45.8636,9.3189,1259],["Monte San Primo",45.9153,9.2119,1682],["Monte Palanzone",45.8658,9.1589,1436],["Monte Bolettone",45.8458,9.1389,1317],["Monte Bisbino",45.8736,9.0689,1325],["Monte Generoso",45.9289,9.0206,1701],["Monte Grona",46.0419,9.2058,1736],["Monte Bregagno",46.0989,9.2119,2107],["Pizzo di Gino",46.1236,9.1436,2245],["Monte Lema",46.0411,8.8336,1621],["Monte Tamaro",46.1036,8.8658,1962],["Sasso del Ferro",45.9119,8.6358,1062],["Campo dei Fiori (Punta Paradiso)",45.8719,8.7658,1227],["Monte Martica",45.8958,8.8189,1032],["Monte Chiusarella",45.8869,8.8089,913],["Monte Piambello",45.9219,8.8589,1125],["Monte Lesima",44.6819,9.2589,1724],["Monte Chiappo",44.6869,9.1989,1699],["Monte Penice",44.7836,9.3189,1460],["Cima Colletta",44.7389,9.2289,1494],["Monte Bogleglio",44.7119,9.2189,1492]];
+    const OFFLINE_LOMBARDIA_DB = [["Punta Perrucchetti (La Spedla)",46.3811,9.9081,4020],["Monte Disgrazia",46.2686,9.7489,3678],["Monte Cevedale",46.4428,10.6214,3769],["Punta San Matteo",46.3769,10.5661,3678],["Pizzo Tresero",46.3908,10.5569,3594],["Corno dei Tre Signori",46.3422,10.515,3360],["Cima Piazzi",46.4106,10.2856,3439],["Monte Sobretta",46.3958,10.4358,3296],["Pizzo Scalino",46.2808,9.9742,3323],["Monte Confinale",46.4494,10.5036,3370],["Pizzo Badile",46.2947,9.5861,3308],["Pizzo Cengalo",46.2944,9.6022,3367],["Pizzo Stella",46.3814,9.4197,3163],["Pizzo Tambo",46.4969,9.2833,3279],["Monte Spluga",46.5064,9.3331,2945],["Pizzo Ligoncio",46.2414,9.5469,3032],["Monte Legnone",46.0953,9.4147,2609],["Monte Legnoncino",46.0858,9.3806,1714],["Monte Adamello",46.1561,10.4964,3539],["Corno Bianco",46.1436,10.4839,3434],["Monte Carè Alto",46.1072,10.5961,3462],["Cima Plem",46.1669,10.4578,3182],["Monte Baitone",46.1856,10.4319,3330],["Corno Baitone",46.1819,10.4394,3330],["Pizzo Badile Camuno",46.0267,10.3547,2435],["Concarena (Cima della Bacchetta)",46.0128,10.2464,2549],["Pizzo Camino",45.9781,10.1783,2491],["Cima Moren",45.9711,10.165,2418],["Monte Campioncino",46.0461,10.2036,2102],["Monte Elto",46.1364,10.3236,2148],["Monte Aviolo",46.195,10.3694,2881],["Monte Blumone",45.9458,10.4733,2843],["Corno di Boario",45.9089,10.1814,1756],["Monte Altissimo (Borno)",45.9261,10.1536,1703],["Monte Pora",45.8878,10.0764,1880],["Cima Presolana Occidentale",45.9564,10.0561,2521],["Cima Presolana Centrale",45.9572,10.0628,2511],["Monte Ferrante",45.9694,10.0469,2427],["Pizzo Coca",46.0711,10.0114,3050],["Pizzo Redorta",46.0606,9.985,3038],["Punta Scais",46.0672,9.9903,3038],["Pizzo del Diavolo di Tenda",46.0389,9.9144,2914],["Pizzo del Diavolino",46.0369,9.9097,2810],["Pizzo Recastello",46.0508,10.0519,2886],["Monte Gleno",46.0619,10.075,2882],["Pizzo Tornello",46.0322,10.1389,2687],["Monte Venerocolo",46.0744,10.1561,2590],["Pizzo Strinato",46.0825,10.0886,2836],["Monte Torena",46.0911,10.1033,2911],["Pizzo Tre Confini",46.0736,10.0989,2824],["Pizzo Arera",45.9353,9.8153,2512],["Cima del Fop",45.9306,9.8058,2322],["Monte Alben",45.8686,9.7764,2019],["Monte Menna",45.9181,9.7561,2300],["Monte Ortighera",45.9103,9.7119,1630],["Pizzo Badile (Val Brembana)",46.0261,9.8114,2044],["Corno Stella (Orobie)",46.0489,9.7861,2620],["Monte Cabianca",46.0125,9.8589,2601],["Pizzo dei Tre Signori",46.0122,9.5283,2554],["Monte Sodadura",45.9564,9.5269,2010],["Cima di Piazzo",45.9519,9.5136,2057],["Monte Venturosa",45.9258,9.6194,1999],["Monte Cancervo",45.9153,9.6178,1835],["Monte Zuccone",45.8869,9.5519,1466],["Monte Linzone",45.7853,9.5289,1392],["Monte Ubione",45.7589,9.5919,895],["Canto Alto",45.7644,9.6611,1146],["Monte Misma",45.7369,9.8147,1160],["Monte Bronzone",45.7189,9.9889,1334],["Corna Trentapassi",45.7789,10.0711,1248],["Monte Isola (Santuario Ceriola)",45.7136,10.0792,600],["Monte Guglielmo (Castel Bertino)",45.7586,10.1592,1957],["Punta Almana",45.7353,10.1189,1391],["Monte Colombine",45.8458,10.3358,2215],["Monte Matto",45.8511,10.3489,2200],["Dosso Alto",45.8153,10.3711,2065],["Corna Blacca",45.8136,10.4258,2006],["Monte Maniva",45.8236,10.3889,1864],["Monte Ario",45.7764,10.3089,1755],["Monte Muffetto",45.8389,10.2589,2060],["Monte Campione",45.8311,10.2289,1829],["Monte Stino",45.7789,10.5211,1466],["Monte Caplone",45.8011,10.6389,1976],["Monte Tombea",45.8036,10.6189,1950],["Monte Pizzocolo",45.6619,10.5911,1581],["Monte Spino",45.6789,10.5711,1513],["Monte Castello di Gaino",45.6589,10.6158,866],["Monte Maddalena (Brescia)",45.5564,10.2819,874],["Monte Dragoncello",45.5789,10.3119,987],["Monte Selvapiana",45.6264,10.4319,964],["Monte Budellone",45.6358,10.4489,1135],["Monte Peso",45.6889,10.2219,1068],["Grigna Settentrionale (Grignone)",45.9533,9.3878,2410],["Grigna Meridionale (Grignetta)",45.9219,9.3906,2177],["Monte Resegone (Punta Cermenati)",45.8586,9.4706,1875],["Monte Due Mani",45.8819,9.4589,1666],["Zucco di Campelli",45.9489,9.4889,2161],["Monte Barro",45.8336,9.3736,922],["Corni di Canzo (Corno Occidentale)",45.8619,9.3289,1373],["Monte Rai",45.8636,9.3189,1259],["Monte San Primo",45.9153,9.2119,1682],["Monte Palanzone",45.8658,9.1589,1436],["Monte Bolettone",45.8458,9.1389,1317],["Monte Bisbino",45.8736,9.0689,1325],["Monte Generoso",45.9289,9.0206,1701],["Monte Grona",46.0419,9.2058,1736],["Monte Bregagno",46.0989,9.2119,2107],["Pizzo di Gino",46.1236,9.1436,2245],["Monte Lema",46.0411,8.8336,1621],["Monte Tamaro",46.1036,8.8658,1962],["Sasso del Ferro",45.9119,8.6358,1062],["Campo dei Fiori (Punta Paradiso)",45.8719,8.7658,1227],["Monte Martica",45.8958,8.8189,1032],["Monte Chiusarella",45.8869,8.8089,913],["Monte Piambello",45.9219,8.8589,1125],["Monte Lesima",44.6819,9.2589,1724],["Monte Chiappo",44.6869,9.1989,1699],["Monte Penice",44.7836,9.3189,1460],["Cima Colletta",44.7389,9.2289,1494],["Monte Bogleglio",44.7119,9.2189,1492]];
     const STORAGE_KEY = 'peaktap_lombardia_osm_cache_v1';
 
-    // Stato dell'applicazione
     const state = {
       lat: null,
       lon: null,
@@ -355,8 +365,8 @@
       heading: 0,
       pitch: 0,
       compassOffset: 0,
-      allPeaks: [],    // Tutte le vette disponibili (Offline + Cache OSM)
-      activePeaks: [], // Vette pre-filtrate entro 65 km dalla posizione GPS attuale
+      allPeaks: [],
+      activePeaks: [],
       fovH: 62,
       fovV: 48,
       isUpdating: false
@@ -364,6 +374,7 @@
 
     const startScreen = document.getElementById('start-screen');
     const startBtn = document.getElementById('start-btn');
+    const errorBox = document.getElementById('error-box');
     const video = document.getElementById('camera-feed');
     const touchLayer = document.getElementById('touch-layer');
     const tapMarker = document.getElementById('tap-marker');
@@ -383,7 +394,11 @@
     const peakMetaEl = document.getElementById('peak-meta');
     const alternativesEl = document.getElementById('alternatives');
 
-    // Inizializza il database combinando quello offline e l'eventuale cache salvata sul telefono
+    function showError(msg) {
+      errorBox.style.display = 'block';
+      errorBox.textContent = msg;
+    }
+
     function initOfflineDatabase() {
       const baseMap = new Map();
       OFFLINE_LOMBARDIA_DB.forEach(item => {
@@ -407,7 +422,6 @@
       peaksStatus.textContent = `${state.allPeaks.length} vette offline`;
     }
 
-    // Salva nel browser le nuove vette scaricate da OpenStreetMap per renderle disponibili offline in futuro
     function mergeAndSaveToCache(newPeaks) {
       const map = new Map();
       state.allPeaks.forEach(p => map.set(p.name, p));
@@ -415,7 +429,6 @@
       state.allPeaks = Array.from(map.values());
 
       try {
-        // Salva solo le vette aggiuntive rispetto al DB base per risparmiare spazio
         const baseNames = new Set(OFFLINE_LOMBARDIA_DB.map(i => i[0]));
         const extraToCache = state.allPeaks
           .filter(p => !baseNames.has(p.name))
@@ -426,43 +439,58 @@
       }
     }
 
-    // Pre-filtra le vette nel raggio di 65 km dalla posizione GPS per calcoli istantanei
     function filterPeaksAroundUser(lat, lon, radiusKm = 65) {
       const filtered = state.allPeaks.filter(p => haversineKm(lat, lon, p.lat, p.lon) <= radiusKm);
-      // Se ci sono vette nel raggio, usa quelle; altrimenti mantieni tutto il database Lombardia
       state.activePeaks = filtered.length > 0 ? filtered : state.allPeaks;
       peaksStatus.textContent = `${state.activePeaks.length} vette pronte`;
     }
 
     initOfflineDatabase();
 
-    // Aggiornamento slider calibrazione bussola
     offsetSlider.addEventListener('input', (e) => {
       state.compassOffset = parseFloat(e.target.value);
       offsetVal.textContent = `${state.compassOffset > 0 ? '+' : ''}${state.compassOffset}°`;
     });
 
-    // Pulsante aggiornamento forzato GPS + download vette entro 50 km da OpenStreetMap
     refreshPeaksBtn.addEventListener('click', () => {
       if (state.isUpdating) return;
       updateLocation(true);
     });
 
-    // Avvio su tocco utente (obbligatorio su iOS Safari)
     startBtn.addEventListener('click', async () => {
+      errorBox.style.display = 'none';
+
+      // Verifica contesto sicuro HTTPS (richiesto da iOS Safari per fotocamera e bussola)
+      if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+        showError('Connessione non sicura (HTTP o file locale). Su iPhone la fotocamera funziona solo aprendo la pagina tramite un link HTTPS in Safari.');
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showError('Fotocamera non accessibile in questo browser. Prova ad aprire il link direttamente in Safari.');
+        return;
+      }
+
       try {
+        // 1. Richiedi permessi orientamento su iOS 13+
         if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-          const response = await DeviceOrientationEvent.requestPermission();
-          if (response !== 'granted') {
-            alert('Permesso sensori negato. La bussola non funzionerà correttamente.');
+          try {
+            const response = await DeviceOrientationEvent.requestPermission();
+            if (response !== 'granted') {
+              showError('Permesso bussola/sensori negato. Ricarica la pagina e consenti l’accesso ai sensori di movimento.');
+            }
+          } catch (permErr) {
+            console.warn('Permesso orientamento:', permErr);
           }
         }
 
+        // 2. Avvia fotocamera posteriore
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment' },
+          video: { facingMode: { ideal: 'environment' } },
           audio: false
         });
         video.srcObject = stream;
+        await video.play();
 
         const aspect = window.innerHeight / window.innerWidth;
         if (aspect > 1) {
@@ -479,14 +507,13 @@
         hintBanner.style.display = 'block';
 
         initOrientation();
-        updateLocation(false); // Usa subito il DB offline appena aggancia il GPS
+        updateLocation(false);
 
       } catch (err) {
-        alert('Errore nell'avvio della fotocamera o dei sensori: ' + err.message + '\nAssicurati di usare HTTPS.');
+        showError("Impossibile avviare la fotocamera: " + err.message + ". Verifica che Safari abbia il permesso per la fotocamera nelle Impostazioni.");
       }
     });
 
-    // Lettura bussola e inclinazione
     function initOrientation() {
       const handler = (event) => {
         let heading = null;
@@ -514,7 +541,6 @@
       }
     }
 
-    // Rileva posizione GPS: usa subito il DB offline; se richiesto (fetchOnline=true), scarica anche da OSM e salva in cache
     function updateLocation(fetchOnline = false) {
       if (!('geolocation' in navigator)) {
         telemetryGps.textContent = 'GPS non supportato (Fallback BS/BG)';
@@ -543,10 +569,8 @@
           const acc = pos.coords.accuracy ? ` ±${Math.round(pos.coords.accuracy)}m` : '';
           telemetryGps.textContent = `GPS: ${state.lat.toFixed(4)}, ${state.lon.toFixed(4)} (${Math.round(state.alt)}m${acc})`;
 
-          // Filtra subito il database offline intorno alla posizione attuale
           filterPeaksAroundUser(state.lat, state.lon);
 
-          // Se l'utente ha premuto il pulsante di aggiornamento online, scarica tutte le vette minori entro 50km e salvale in cache
           if (fetchOnline) {
             await fetchPeaksFromOSM(state.lat, state.lon);
           }
@@ -555,7 +579,6 @@
         (err) => {
           telemetryGps.textContent = 'GPS non agganciato (Uso DB Lombardia)';
           if (state.lat === null) {
-            // Default centrale tra Bergamo e Brescia (Lago d'Iseo)
             state.lat = 45.7586;
             state.lon = 10.1592;
             state.alt = 500;
@@ -573,7 +596,6 @@
       refreshIcon.classList.remove('spin');
     }
 
-    // Scarica tutte le vette entro 50 km da OpenStreetMap e le salva nella cache offline del dispositivo
     async function fetchPeaksFromOSM(lat, lon) {
       const radiusMeters = 50000;
       const query = `[out:json][timeout:15];node["natural"="peak"](around:${radiusMeters},${lat},${lon});out body;`;
@@ -605,7 +627,6 @@
       }
     }
 
-    // Gestione del tocco sullo schermo
     touchLayer.addEventListener('click', (e) => {
       if (state.activePeaks.length === 0 || state.lat === null) return;
 
