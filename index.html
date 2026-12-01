@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PeakTap AR - Lombardia Offline + OSM</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b0f19;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #fff;
+    }
+    #camera-feed {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      object-fit: cover;
+      z-index: 1;
+    }
+    #touch-layer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 5;
+      cursor: crosshair;
+    }
+    /* Schermata iniziale */
+    #start-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+    #start-screen h1 {
+      font-size: 2rem;
+      margin-bottom: 10px;
+      letter-spacing: -0.5px;
+    }
+    #start-screen p {
+      color: #94a3b8;
+      font-size: 0.95rem;
+      max-width: 340px;
+      line-height: 1.5;
+      margin-bottom: 24px;
+    }
+    .offline-pill {
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #6ee7b7;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      margin-bottom: 24px;
+    }
+    .btn-primary {
+      background: #38bdf8;
+      color: #0f172a;
+      border: none;
+      padding: 16px 28px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      border-radius: 14px;
+      cursor: pointer;
+      box-shadow: 0 10px 25px rgba(56, 189, 248, 0.35);
+      transition: transform 0.15s ease;
+    }
+    .btn-primary:active {
+      transform: scale(0.96);
+    }
+    /* HUD Superiore */
+    #hud-top {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 10;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-size: 0.8rem;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .hud-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .badge {
+      background: rgba(56, 189, 248, 0.2);
+      color: #7dd3fc;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.73rem;
+      white-space: nowrap;
+    }
+    .badge.offline {
+      background: rgba(16, 185, 129, 0.2);
+      color: #6ee7b7;
+    }
+    .btn-refresh {
+      background: rgba(56, 189, 248, 0.25);
+      color: #e0f2fe;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      padding: 4px 8px;
+      border-radius: 7px;
+      font-size: 0.73rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .btn-refresh:active {
+      transform: scale(0.94);
+      background: rgba(56, 189, 248, 0.45);
+    }
+    .btn-refresh:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .spin {
+      display: inline-block;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      100% { transform: rotate(360deg); }
+    }
+    .calibration-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding-top: 6px;
+    }
+    .calibration-row input[type="range"] {
+      flex: 1;
+      accent-color: #38bdf8;
+    }
+    /* Mirino centrale discreto */
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 22px;
+      height: 22px;
+      transform: translate(-50%, -50%);
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      border-radius: 50%;
+      z-index: 4;
+      pointer-events: none;
+      display: none;
+    }
+    #crosshair::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 4px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.8);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+    }
+    /* Indicatore di tocco */
+    #tap-marker {
+      position: fixed;
+      width: 44px;
+      height: 44px;
+      border: 2.5px solid #38bdf8;
+      background: rgba(56, 189, 248, 0.2);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 8;
+      display: none;
+      box-shadow: 0 0 15px rgba(56, 189, 248, 0.6);
+      animation: pulse 1.2s infinite ease-out;
+    }
+    @keyframes pulse {
+      0% { transform: translate(-50%, -50%) scale(0.9); opacity: 1; }
+      70% { transform: translate(-50%, -50%) scale(1.35); opacity: 0.4; }
+      100% { transform: translate(-50%, -50%) scale(0.9); opacity: 1; }
+    }
+    /* Scheda risultato in basso */
+    #result-card {
+      position: fixed;
+      bottom: 20px;
+      left: 16px;
+      right: 16px;
+      z-index: 12;
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 18px;
+      padding: 16px 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      display: none;
+    }
+    #result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 6px;
+    }
+    #peak-name {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+    #peak-ele {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #38bdf8;
+    }
+    #peak-meta {
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      margin-bottom: 10px;
+    }
+    #alternatives {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .alt-chip {
+      background: rgba(255, 255, 255, 0.1);
+      border: none;
+      color: #e2e8f0;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    #hint-banner {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9;
+      background: rgba(15, 23, 42, 0.75);
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      color: #e2e8f0;
+      pointer-events: none;
+      display: none;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Schermata iniziale per attivare i permessi -->
+  <div id="start-screen">
+    <h1>PeakTap AR</h1>
+    <div class="offline-pill">✓ Database Offline Lombardia incluso</div>
+    <p>Inquadra l'orizzonte e tocca una montagna sullo schermo per scoprirne nome, altitudine e distanza anche senza segnale.</p>
+    <button id="start-btn" class="btn-primary">Attiva Fotocamera e Sensori</button>
+  </div>
+
+  <!-- Flusso video fotocamera -->
+  <video id="camera-feed" autoplay playsinline muted></video>
+
+  <!-- Mirino centrale -->
+  <div id="crosshair"></div>
+
+  <!-- Livello interattivo per il tocco -->
+  <div id="touch-layer"></div>
+
+  <!-- Cerchio sul punto toccato -->
+  <div id="tap-marker"></div>
+
+  <!-- HUD superiore con telemetria e calibrazione -->
+  <div id="hud-top">
+    <div class="hud-row">
+      <span id="telemetry-dir">Bussola: --° | Incl: --°</span>
+      <div class="status-group">
+        <span id="peaks-status" class="badge offline">Offline Pronto</span>
+        <button id="refresh-peaks-btn" class="btn-refresh" title="Aggiorna GPS e scarica tutte le vette minori entro 50 km da OpenStreetMap">
+          <span id="refresh-icon">↻</span> 50km OSM
+        </button>
+      </div>
+    </div>
+    <div class="hud-row">
+      <span id="telemetry-gps">GPS: ricerca posizione...</span>
+    </div>
+    <div class="calibration-row">
+      <span>Calibra bussola:</span>
+      <input type="range" id="compass-offset" min="-30" max="30" value="0" step="1" />
+      <span id="offset-val">0°</span>
+    </div>
+  </div>
+
+  <!-- Suggerimento iniziale -->
+  <div id="hint-banner">Tocca una cima sullo schermo per identificarla</div>
+
+  <!-- Scheda risultato -->
+  <div id="result-card">
+    <div id="result-header">
+      <div id="peak-name">Nome Vetta</div>
+      <div id="peak-ele">0 m</div>
+    </div>
+    <div id="peak-meta">Distanza: -- km • Direzione: --°</div>
+    <div id="alternatives"></div>
+  </div>
+
+  <script>
+    // DATABASE OFFLINE INTEGRATO: Principali vette della Lombardia (BS, BG, SO, LC, CO, VA, PV)
+    // Formato compatto: [Nome, Latitudine, Longitudine, Altitudine]
+    const OFFLINE_LOMBARDIA_DB = [["Punta Perrucchetti (La Spedla)",46.3811,9.9081,4020],["Monte Disgrazia",46.2686,9.7489,3678],["Monte Cevedale",46.4428,10.6214,3769],["Punta San Matteo",46.3769,10.5661,3678],["Pizzo Tresero",46.3908,10.5569,3594],["Corno dei Tre Signori",46.3422,10.515,3360],["Cima Piazzi",46.4106,10.2856,3439],["Monte Sobretta",46.3958,10.4358,3296],["Pizzo Scalino",46.2808,9.9742,3323],["Monte Confinale",46.4494,10.5036,3370],["Pizzo Badile",46.2947,9.5861,3308],["Pizzo Cengalo",46.2944,9.6022,3367],["Pizzo Stella",46.3814,9.4197,3163],["Pizzo Tambo",46.4969,9.2833,3279],["Monte Spluga",46.5064,9.3331,2945],["Pizzo Ligoncio",46.2414,9.5469,3032],["Monte Legnone",46.0953,9.4147,2609],["Monte Legnoncino",46.0858,9.3806,1714],["Monte Adamello",46.1561,10.4964,3539],["Corno Bianco",46.1436,10.4839,3434],["Monte Carè Alto",46.1072,10.5961,3462],["Cima Plem",46.1669,10.4578,3182],["Monte Baitone",46.1856,10.4319,3330],["Corno Baitone",46.1819,10.4394,3330],["Pizzo Badile Camuno",46.0267,10.3547,2435],["Concarena (Cima della Bacchetta)",46.0128,10.2464,2549],["Pizzo Camino",45.9781,10.1783,2491],["Cima Moren",45.9711,10.165,2418],["Monte Campioncino",46.0461,10.2036,2102],["Monte Elto",46.1364,10.3236,2148],["Monte Aviolo",46.195,10.3694,2881],["Monte Blumone",45.9458,10.4733,2843],["Corno di Boario",45.9089,10.1814,1756],["Monte Altissimo (Borno)",45.9261,10.1536,1703],["Monte Pora",45.8878,10.0764,1880],["Cima Presolana Occidentale",45.9564,10.0561,2521],["Cima Presolana Centrale",45.9572,10.0628,2511],["Monte Ferrante",45.9694,10.0469,2427],["Pizzo della Presolana",45.9564,10.0561,2521],["Pizzo Coca",46.0711,10.0114,3050],["Pizzo Redorta",46.0606,9.985,3038],["Punta Scais",46.0672,9.9903,3038],["Pizzo del Diavolo di Tenda",46.0389,9.9144,2914],["Pizzo del Diavolino",46.0369,9.9097,2810],["Pizzo Recastello",46.0508,10.0519,2886],["Monte Gleno",46.0619,10.075,2882],["Pizzo Tornello",46.0322,10.1389,2687],["Monte Venerocolo",46.0744,10.1561,2590],["Pizzo Strinato",46.0825,10.0886,2836],["Monte Torena",46.0911,10.1033,2911],["Pizzo Tre Confini",46.0736,10.0989,2824],["Pizzo Arera",45.9353,9.8153,2512],["Cima del Fop",45.9306,9.8058,2322],["Monte Alben",45.8686,9.7764,2019],["Monte Menna",45.9181,9.7561,2300],["Monte Ortighera",45.9103,9.7119,1630],["Pizzo Badile (Val Brembana)",46.0261,9.8114,2044],["Corno Stella (Orobie)",46.0489,9.7861,2620],["Monte Cabianca",46.0125,9.8589,2601],["Pizzo dei Tre Signori",46.0122,9.5283,2554],["Monte Sodadura",45.9564,9.5269,2010],["Cima di Piazzo",45.9519,9.5136,2057],["Monte Venturosa",45.9258,9.6194,1999],["Monte Cancervo",45.9153,9.6178,1835],["Monte Zuccone",45.8869,9.5519,1466],["Monte Linzone",45.7853,9.5289,1392],["Monte Ubione",45.7589,9.5919,895],["Canto Alto",45.7644,9.6611,1146],["Monte Misma",45.7369,9.8147,1160],["Monte Bronzone",45.7189,9.9889,1334],["Corna Trentapassi",45.7789,10.0711,1248],["Monte Isola (Santuario Ceriola)",45.7136,10.0792,600],["Monte Guglielmo (Castel Bertino)",45.7586,10.1592,1957],["Punta Almana",45.7353,10.1189,1391],["Monte Colombine",45.8458,10.3358,2215],["Monte Matto",45.8511,10.3489,2200],["Dosso Alto",45.8153,10.3711,2065],["Corna Blacca",45.8136,10.4258,2006],["Monte Maniva",45.8236,10.3889,1864],["Monte Ario",45.7764,10.3089,1755],["Monte Muffetto",45.8389,10.2589,2060],["Monte Campione",45.8311,10.2289,1829],["Monte Stino",45.7789,10.5211,1466],["Monte Caplone",45.8011,10.6389,1976],["Monte Tombea",45.8036,10.6189,1950],["Monte Pizzocolo",45.6619,10.5911,1581],["Monte Spino",45.6789,10.5711,1513],["Monte Castello di Gaino",45.6589,10.6158,866],["Monte Maddalena (Brescia)",45.5564,10.2819,874],["Monte Dragoncello",45.5789,10.3119,987],["Monte Selvapiana",45.6264,10.4319,964],["Monte Budellone",45.6358,10.4489,1135],["Monte Peso",45.6889,10.2219,1068],["Grigna Settentrionale (Grignone)",45.9533,9.3878,2410],["Grigna Meridionale (Grignetta)",45.9219,9.3906,2177],["Monte Resegone (Punta Cermenati)",45.8586,9.4706,1875],["Monte Due Mani",45.8819,9.4589,1666],["Zucco di Campelli",45.9489,9.4889,2161],["Monte Barro",45.8336,9.3736,922],["Corni di Canzo (Corno Occidentale)",45.8619,9.3289,1373],["Monte Rai",45.8636,9.3189,1259],["Monte San Primo",45.9153,9.2119,1682],["Monte Palanzone",45.8658,9.1589,1436],["Monte Bolettone",45.8458,9.1389,1317],["Monte Bisbino",45.8736,9.0689,1325],["Monte Generoso",45.9289,9.0206,1701],["Monte Grona",46.0419,9.2058,1736],["Monte Bregagno",46.0989,9.2119,2107],["Pizzo di Gino",46.1236,9.1436,2245],["Monte Lema",46.0411,8.8336,1621],["Monte Tamaro",46.1036,8.8658,1962],["Sasso del Ferro",45.9119,8.6358,1062],["Campo dei Fiori (Punta Paradiso)",45.8719,8.7658,1227],["Monte Martica",45.8958,8.8189,1032],["Monte Chiusarella",45.8869,8.8089,913],["Monte Piambello",45.9219,8.8589,1125],["Monte Lesima",44.6819,9.2589,1724],["Monte Chiappo",44.6869,9.1989,1699],["Monte Penice",44.7836,9.3189,1460],["Cima Colletta",44.7389,9.2289,1494],["Monte Bogleglio",44.7119,9.2189,1492]];
+    const STORAGE_KEY = 'peaktap_lombardia_osm_cache_v1';
+
+    // Stato dell'applicazione
+    const state = {
+      lat: null,
+      lon: null,
+      alt: 150,
+      heading: 0,
+      pitch: 0,
+      compassOffset: 0,
+      allPeaks: [],    // Tutte le vette disponibili (Offline + Cache OSM)
+      activePeaks: [], // Vette pre-filtrate entro 65 km dalla posizione GPS attuale
+      fovH: 62,
+      fovV: 48,
+      isUpdating: false
+    };
+
+    const startScreen = document.getElementById('start-screen');
+    const startBtn = document.getElementById('start-btn');
+    const video = document.getElementById('camera-feed');
+    const touchLayer = document.getElementById('touch-layer');
+    const tapMarker = document.getElementById('tap-marker');
+    const hudTop = document.getElementById('hud-top');
+    const crosshair = document.getElementById('crosshair');
+    const hintBanner = document.getElementById('hint-banner');
+    const telemetryDir = document.getElementById('telemetry-dir');
+    const telemetryGps = document.getElementById('telemetry-gps');
+    const peaksStatus = document.getElementById('peaks-status');
+    const refreshPeaksBtn = document.getElementById('refresh-peaks-btn');
+    const refreshIcon = document.getElementById('refresh-icon');
+    const offsetSlider = document.getElementById('compass-offset');
+    const offsetVal = document.getElementById('offset-val');
+    const resultCard = document.getElementById('result-card');
+    const peakNameEl = document.getElementById('peak-name');
+    const peakEleEl = document.getElementById('peak-ele');
+    const peakMetaEl = document.getElementById('peak-meta');
+    const alternativesEl = document.getElementById('alternatives');
+
+    // Inizializza il database combinando quello offline e l'eventuale cache salvata sul telefono
+    function initOfflineDatabase() {
+      const baseMap = new Map();
+      OFFLINE_LOMBARDIA_DB.forEach(item => {
+        baseMap.set(item[0], { name: item[0], lat: item[1], lon: item[2], ele: item[3] });
+      });
+
+      try {
+        const cachedRaw = localStorage.getItem(STORAGE_KEY);
+        if (cachedRaw) {
+          const cachedArr = JSON.parse(cachedRaw);
+          cachedArr.forEach(item => {
+            baseMap.set(item[0], { name: item[0], lat: item[1], lon: item[2], ele: item[3] });
+          });
+        }
+      } catch (e) {
+        console.warn('Cache localStorage non disponibile:', e);
+      }
+
+      state.allPeaks = Array.from(baseMap.values());
+      state.activePeaks = state.allPeaks;
+      peaksStatus.textContent = `${state.allPeaks.length} vette offline`;
+    }
+
+    // Salva nel browser le nuove vette scaricate da OpenStreetMap per renderle disponibili offline in futuro
+    function mergeAndSaveToCache(newPeaks) {
+      const map = new Map();
+      state.allPeaks.forEach(p => map.set(p.name, p));
+      newPeaks.forEach(p => map.set(p.name, p));
+      state.allPeaks = Array.from(map.values());
+
+      try {
+        // Salva solo le vette aggiuntive rispetto al DB base per risparmiare spazio
+        const baseNames = new Set(OFFLINE_LOMBARDIA_DB.map(i => i[0]));
+        const extraToCache = state.allPeaks
+          .filter(p => !baseNames.has(p.name))
+          .map(p => [p.name, Number(p.lat.toFixed(5)), Number(p.lon.toFixed(5)), Math.round(p.ele)]);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(extraToCache));
+      } catch (e) {
+        console.warn('Impossibile salvare cache offline:', e);
+      }
+    }
+
+    // Pre-filtra le vette nel raggio di 65 km dalla posizione GPS per calcoli istantanei
+    function filterPeaksAroundUser(lat, lon, radiusKm = 65) {
+      const filtered = state.allPeaks.filter(p => haversineKm(lat, lon, p.lat, p.lon) <= radiusKm);
+      // Se ci sono vette nel raggio, usa quelle; altrimenti mantieni tutto il database Lombardia
+      state.activePeaks = filtered.length > 0 ? filtered : state.allPeaks;
+      peaksStatus.textContent = `${state.activePeaks.length} vette pronte`;
+    }
+
+    initOfflineDatabase();
+
+    // Aggiornamento slider calibrazione bussola
+    offsetSlider.addEventListener('input', (e) => {
+      state.compassOffset = parseFloat(e.target.value);
+      offsetVal.textContent = `${state.compassOffset > 0 ? '+' : ''}${state.compassOffset}°`;
+    });
+
+    // Pulsante aggiornamento forzato GPS + download vette entro 50 km da OpenStreetMap
+    refreshPeaksBtn.addEventListener('click', () => {
+      if (state.isUpdating) return;
+      updateLocation(true);
+    });
+
+    // Avvio su tocco utente (obbligatorio su iOS Safari)
+    startBtn.addEventListener('click', async () => {
+      try {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          const response = await DeviceOrientationEvent.requestPermission();
+          if (response !== 'granted') {
+            alert('Permesso sensori negato. La bussola non funzionerà correttamente.');
+          }
+        }
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment' },
+          audio: false
+        });
+        video.srcObject = stream;
+
+        const aspect = window.innerHeight / window.innerWidth;
+        if (aspect > 1) {
+          state.fovH = 54;
+          state.fovV = state.fovH * aspect;
+        } else {
+          state.fovH = 68;
+          state.fovV = state.fovH * aspect;
+        }
+
+        startScreen.style.display = 'none';
+        hudTop.style.display = 'flex';
+        crosshair.style.display = 'block';
+        hintBanner.style.display = 'block';
+
+        initOrientation();
+        updateLocation(false); // Usa subito il DB offline appena aggancia il GPS
+
+      } catch (err) {
+        alert('Errore nell'avvio della fotocamera o dei sensori: ' + err.message + '\nAssicurati di usare HTTPS.');
+      }
+    });
+
+    // Lettura bussola e inclinazione
+    function initOrientation() {
+      const handler = (event) => {
+        let heading = null;
+        if (typeof event.webkitCompassHeading !== 'undefined' && event.webkitCompassHeading !== null) {
+          heading = event.webkitCompassHeading;
+        } else if (event.alpha !== null) {
+          heading = 360 - event.alpha;
+        }
+
+        if (heading !== null) {
+          state.heading = (heading + state.compassOffset + 360) % 360;
+        }
+
+        if (event.beta !== null) {
+          state.pitch = event.beta - 90;
+        }
+
+        telemetryDir.textContent = `Bussola: ${Math.round(state.heading)}° | Incl: ${state.pitch.toFixed(1)}°`;
+      };
+
+      if ('ondeviceorientationabsolute' in window) {
+        window.addEventListener('deviceorientationabsolute', handler, true);
+      } else {
+        window.addEventListener('deviceorientation', handler, true);
+      }
+    }
+
+    // Rileva posizione GPS: usa subito il DB offline; se richiesto (fetchOnline=true), scarica anche da OSM e salva in cache
+    function updateLocation(fetchOnline = false) {
+      if (!('geolocation' in navigator)) {
+        telemetryGps.textContent = 'GPS non supportato (Fallback BS/BG)';
+        state.lat = 45.7586;
+        state.lon = 10.1592;
+        state.alt = 1000;
+        filterPeaksAroundUser(state.lat, state.lon);
+        return;
+      }
+
+      state.isUpdating = true;
+      refreshPeaksBtn.disabled = true;
+      refreshIcon.classList.add('spin');
+      if (fetchOnline) {
+        telemetryGps.textContent = 'GPS: aggiornamento posizione...';
+        peaksStatus.textContent = 'Download 50km...';
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          state.lat = pos.coords.latitude;
+          state.lon = pos.coords.longitude;
+          if (pos.coords.altitude !== null) {
+            state.alt = pos.coords.altitude;
+          }
+          const acc = pos.coords.accuracy ? ` ±${Math.round(pos.coords.accuracy)}m` : '';
+          telemetryGps.textContent = `GPS: ${state.lat.toFixed(4)}, ${state.lon.toFixed(4)} (${Math.round(state.alt)}m${acc})`;
+
+          // Filtra subito il database offline intorno alla posizione attuale
+          filterPeaksAroundUser(state.lat, state.lon);
+
+          // Se l'utente ha premuto il pulsante di aggiornamento online, scarica tutte le vette minori entro 50km e salvale in cache
+          if (fetchOnline) {
+            await fetchPeaksFromOSM(state.lat, state.lon);
+          }
+          finishUpdate();
+        },
+        (err) => {
+          telemetryGps.textContent = 'GPS non agganciato (Uso DB Lombardia)';
+          if (state.lat === null) {
+            // Default centrale tra Bergamo e Brescia (Lago d'Iseo)
+            state.lat = 45.7586;
+            state.lon = 10.1592;
+            state.alt = 500;
+          }
+          filterPeaksAroundUser(state.lat, state.lon);
+          finishUpdate();
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: fetchOnline ? 0 : 15000 }
+      );
+    }
+
+    function finishUpdate() {
+      state.isUpdating = false;
+      refreshPeaksBtn.disabled = false;
+      refreshIcon.classList.remove('spin');
+    }
+
+    // Scarica tutte le vette entro 50 km da OpenStreetMap e le salva nella cache offline del dispositivo
+    async function fetchPeaksFromOSM(lat, lon) {
+      const radiusMeters = 50000;
+      const query = `[out:json][timeout:15];node["natural"="peak"](around:${radiusMeters},${lat},${lon});out body;`;
+      const url = 'https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(query);
+
+      try {
+        const res = await fetch(url, { cache: 'no-store' });
+        const data = await res.json();
+        const validPeaks = data.elements
+          .filter(el => el.tags && el.tags.name && el.tags.ele)
+          .map(el => ({
+            name: el.tags.name,
+            lat: el.lat,
+            lon: el.lon,
+            ele: parseFloat(el.tags.ele)
+          }))
+          .filter(p => !isNaN(p.ele));
+
+        if (validPeaks.length > 0) {
+          mergeAndSaveToCache(validPeaks);
+          filterPeaksAroundUser(lat, lon);
+          peaksStatus.classList.remove('offline');
+          peaksStatus.textContent = `${state.activePeaks.length} vette (OSM+Offline)`;
+        } else {
+          peaksStatus.textContent = `${state.activePeaks.length} vette offline`;
+        }
+      } catch (e) {
+        peaksStatus.textContent = `Offline (${state.activePeaks.length} vette)`;
+      }
+    }
+
+    // Gestione del tocco sullo schermo
+    touchLayer.addEventListener('click', (e) => {
+      if (state.activePeaks.length === 0 || state.lat === null) return;
+
+      hintBanner.style.display = 'none';
+
+      const normX = (e.clientX / window.innerWidth) - 0.5;
+      const normY = 0.5 - (e.clientY / window.innerHeight);
+
+      tapMarker.style.left = `${e.clientX}px`;
+      tapMarker.style.top = `${e.clientY}px`;
+      tapMarker.style.display = 'block';
+
+      const tapAzimuth = (state.heading + normX * state.fovH + 360) % 360;
+      const tapElevation = state.pitch + normY * state.fovV;
+
+      findNearestPeaks(tapAzimuth, tapElevation);
+    });
+
+    function findNearestPeaks(tapAz, tapEl) {
+      const R = 6371000;
+      const lat1 = toRad(state.lat);
+      const lon1 = toRad(state.lon);
+
+      const candidates = state.activePeaks.map(peak => {
+        const lat2 = toRad(peak.lat);
+        const lon2 = toRad(peak.lon);
+        const dLat = lat2 - lat1;
+        const dLon = lon2 - lon1;
+
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+        const dist = 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+        const y = Math.sin(dLon) * Math.cos(lat2);
+        const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+        const bearing = (toDeg(Math.atan2(y, x)) + 360) % 360;
+
+        const curvatureDrop = (dist * dist) / (2 * R) * 0.87;
+        const dAlt = (peak.ele - state.alt) - curvatureDrop;
+        const elevation = toDeg(Math.atan2(dAlt, dist));
+
+        let dAz = Math.abs(bearing - tapAz);
+        if (dAz > 180) dAz = 360 - dAz;
+        const dEl = Math.abs(elevation - tapEl);
+
+        const angularDist = Math.sqrt(dAz * dAz + (dEl * 0.7) * (dEl * 0.7));
+
+        return {
+          ...peak,
+          distKm: dist / 1000,
+          bearing,
+          elevation,
+          dAz,
+          angularDist
+        };
+      });
+
+      candidates.sort((a, b) => a.angularDist - b.angularDist);
+
+      const matches = candidates.filter(c => c.dAz <= 18);
+
+      if (matches.length > 0) {
+        displayResult(matches[0], matches.slice(1, 4));
+      } else {
+        displayResult(candidates[0], candidates.slice(1, 3), true);
+      }
+    }
+
+    function displayResult(best, others, isFar = false) {
+      resultCard.style.display = 'block';
+      peakNameEl.textContent = best.name + (isFar ? ' (approssimativo)' : '');
+      peakEleEl.textContent = `${Math.round(best.ele).toLocaleString('it-IT')} m`;
+      peakMetaEl.textContent = `Distanza: ${best.distKm.toFixed(1)} km • Direzione: ${Math.round(best.bearing)}° (${getCardinal(best.bearing)})`;
+
+      alternativesEl.innerHTML = '';
+      if (others && others.length > 0) {
+        others.forEach(alt => {
+          const btn = document.createElement('button');
+          btn.className = 'alt-chip';
+          btn.textContent = `${alt.name} (${Math.round(alt.ele)} m)`;
+          btn.onclick = () => displayResult(alt, [best, ...others.filter(o => o !== alt)]);
+          alternativesEl.appendChild(btn);
+        });
+      }
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function toRad(deg) { return deg * Math.PI / 180; }
+    function toDeg(rad) { return rad * 180 / Math.PI; }
+    function getCardinal(deg) {
+      const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+      return dirs[Math.round(deg / 45) % 8];
+    }
+  </script>
+</body>
+</html>
